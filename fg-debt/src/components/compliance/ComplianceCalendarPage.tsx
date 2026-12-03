@@ -581,7 +581,7 @@ function TaskDialog({ areas, task, onClose }: { areas: string[]; task?: Task; on
   );
 }
 
-function CloseTaskDialog({ mode, task, onClose }: { mode: "complete" | "cancel"; task: Task; onClose: () => void }) {
+export function CloseTaskDialog({ mode, task, onClose }: { mode: "complete" | "cancel"; task: Task; onClose: () => void }) {
   const complete = useCompleteTask();
   const cancel = useCancelTask();
   const [note, setNote] = useState("");

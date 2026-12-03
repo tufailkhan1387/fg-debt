@@ -131,7 +131,11 @@ function useReminderMutation<T, R>(fn: (payload: T) => Promise<R>) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: fn,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: KEY });
+      // The dashboard lists the same deadlines.
+      queryClient.invalidateQueries({ queryKey: ["compliance", "dashboard"] });
+    },
   });
 }
 

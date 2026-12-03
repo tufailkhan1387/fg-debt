@@ -296,20 +296,22 @@ function reviewActions(viewer: { permissions: PermissionMap }): string[] {
   return [
     ...(hasAccess(viewer.permissions, "risks", "view") ? ["risk.reviewed"] : []),
     ...(hasAccess(viewer.permissions, "policies", "view") || hasAccess(viewer.permissions, "procedures", "view") ? ["policy.reviewed"] : []),
+    ...(hasAccess(viewer.permissions, "sqm", "view") ? ["sqm.reviewed"] : []),
   ];
 }
 
-/** A logged policy or risk review, shown under Done like a completed task. */
+/** A logged policy, risk or SQM requirement review, shown under Done like a completed task. */
 function reviewToTask(row: { id: string; action: string; entity_id: string | null; user_email: string | null; details: Record<string, unknown>; created_at: Date }): Task {
   const isRisk = row.action === "risk.reviewed";
+  const isSqm = row.action === "sqm.reviewed";
   const wasDue = typeof row.details["wasDue"] === "string" ? row.details["wasDue"] : "";
   const next = typeof row.details["nextReviewDate"] === "string" ? row.details["nextReviewDate"] : null;
   return {
     id: `review:${row.id}`,
     seriesId: `review:${row.id}`,
-    title: isRisk ? `Review risk ${row.entity_id ?? ""}` : `Review policy: ${row.entity_id ?? ""}`,
+    title: isSqm ? `Review SQM requirement ${row.entity_id ?? ""}` : isRisk ? `Review risk ${row.entity_id ?? ""}` : `Review policy: ${row.entity_id ?? ""}`,
     notes: "",
-    area: isRisk ? "Risk" : "Policies",
+    area: isSqm ? "SQM" : isRisk ? "Risk" : "Policies",
     owner: "",
     dueDate: wasDue,
     recurrence: "none",
@@ -471,7 +473,7 @@ export const remindersService = {
       const review = (
         await query<{ entity_id: string | null }>(
           "SELECT entity_id FROM compliance_audit_log WHERE id = $1 AND action = ANY($2::text[])",
-          [logId, ["risk.reviewed", "policy.reviewed"]],
+          [logId, ["risk.reviewed", "policy.reviewed", "sqm.reviewed"]],
         )
       ).rows[0];
       if (!review) throw new AppError("Item not found.", 404, "NOT_FOUND");

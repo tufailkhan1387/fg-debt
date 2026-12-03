@@ -77,6 +77,15 @@ export const sqmController = {
     res.json({ success: true, data: { requirement } });
   }),
 
+  markReviewed: handle(async (req, res) => {
+    const value = (req.body as { nextReviewDate?: unknown } | undefined)?.nextReviewDate;
+    if (value !== undefined && value !== null && value !== "" && (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value))) {
+      throw new AppError("Use a date like 2026-12-31.", 400, "VALIDATION_ERROR");
+    }
+    const requirement = await sqmService.markReviewed(param(req.params.id), typeof value === "string" && value ? value : undefined, actorOf(req));
+    res.json({ success: true, data: { requirement } });
+  }),
+
   remove: handle(async (req, res) => {
     await sqmService.remove(param(req.params.id), actorOf(req));
     res.json({ success: true, data: { removed: true } });

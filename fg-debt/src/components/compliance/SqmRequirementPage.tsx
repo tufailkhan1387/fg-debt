@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, BookOpen, CheckCircle2, Download, FileCheck2, Link2, ListChecks, Loader2, Lock, Plus, Save, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowLeft, BookOpen, CalendarCheck, CheckCircle2, Download, FileCheck2, Link2, ListChecks, Loader2, Lock, Plus, Save, Trash2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,6 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { SolicitorDataLoading } from "@/components/solicitor/SolicitorDataStates";
 import { GapChip, SqmStatusBadge } from "@/components/compliance/sqm-badges";
 import { formatDate } from "@/components/compliance/policy-badges";
+import { NextReviewDialog } from "@/components/compliance/NextReviewDialog";
 import { ApiError } from "@/lib/api";
 import { hasAccess, hasFullAccess, useComplianceMe } from "@/lib/compliance-access-api";
 import {
@@ -30,6 +31,7 @@ import {
   useRemoveRequirement,
   useSqmPolicyOptions,
   useSqmRequirement,
+  useMarkRequirementReviewed,
   useUpdateRequirement,
   type LinkedPolicy,
   type SqmEvidence,
@@ -100,7 +102,8 @@ export function SqmRequirementPage({ requirementId }: { requirementId: string })
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <AssessmentCard req={req} canEdit={canEdit} />
+        {/* Remounts when a review moves the review date on, so the form shows the new date. */}
+        <AssessmentCard key={req.reviewDate ?? ""} req={req} canEdit={canEdit} />
 
         <div className="space-y-4">
           <LinkedDocsCard req={req} kind="policy" canEdit={canEdit} onLink={() => setDialog("policies")} />
@@ -147,6 +150,8 @@ export function SqmRequirementPage({ requirementId }: { requirementId: string })
 
 function AssessmentCard({ req, canEdit }: { req: SqmRequirementDetail; canEdit: boolean }) {
   const update = useUpdateRequirement();
+  const review = useMarkRequirementReviewed();
+  const [reviewing, setReviewing] = useState(false);
   const [form, setForm] = useState({
     status: req.status,
     outstandingWork: req.outstandingWork,
@@ -216,13 +221,38 @@ function AssessmentCard({ req, canEdit }: { req: SqmRequirementDetail; canEdit: 
               </div>
             </div>
             {canEdit && (
-              <Button type="submit" disabled={!dirty || update.isPending}>
-                {update.isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} Save assessment
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" disabled={!dirty || update.isPending}>
+                  {update.isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} Save assessment
+                </Button>
+                <Button type="button" variant="outline" disabled={review.isPending} onClick={() => setReviewing(true)}>
+                  <CalendarCheck className="size-4" /> Mark reviewed
+                </Button>
+              </div>
             )}
           </fieldset>
         </form>
       </CardContent>
+      {reviewing && (
+        <NextReviewDialog
+          title={`Record the review of ${req.ref}`}
+          schedule="twelve months from today"
+          busy={review.isPending}
+          onClose={() => setReviewing(false)}
+          onConfirm={(nextReviewDate) =>
+            review.mutate(
+              { id: req.id, nextReviewDate },
+              {
+                onSuccess: ({ requirement }) => {
+                  toast.success("Review recorded.", { description: `Next review ${formatDate(requirement.reviewDate)}.` });
+                  setReviewing(false);
+                },
+                onError: (error) => toast.error("Could not record the review", { description: errorMessage(error) }),
+              },
+            )
+          }
+        />
+      )}
     </Card>
   );
 }

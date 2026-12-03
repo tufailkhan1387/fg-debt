@@ -20,6 +20,7 @@ sqmRouter.get("/evidence/:evidenceId/file", authenticate, canView, c.downloadEvi
 
 sqmRouter.post("/requirements", authenticate, canEdit, c.create);
 sqmRouter.patch("/requirements/:id", authenticate, canEdit, c.update);
+sqmRouter.post("/requirements/:id/review", authenticate, canEdit, c.markReviewed);
 sqmRouter.post("/requirements/:id/evidence", authenticate, canEdit, evidenceUploadMiddleware.single("file"), c.addEvidence);
 sqmRouter.delete("/evidence/:evidenceId", authenticate, canEdit, c.removeEvidence);
 sqmRouter.patch("/sections/:letter", authenticate, canEdit, c.setSectionTitle);

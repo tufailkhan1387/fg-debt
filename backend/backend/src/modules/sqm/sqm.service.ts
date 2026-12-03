@@ -210,6 +210,22 @@ export const sqmService = {
   },
 
   /** Principal only. Removes a requirement loaded by mistake, with its evidence files. */
+  /**
+   * Records that the requirement was reviewed. The next review is the date chosen, or else twelve months from today
+   * (SQM requirements have no review frequency of their own).
+   */
+  async markReviewed(id: string, nextReview: string | undefined, actor: SqmActor): Promise<SqmRequirementDetail> {
+    const row = await getRow(id);
+    const today = new Date().toISOString().slice(0, 10);
+    if (nextReview && nextReview <= today) throw new AppError("Choose a next review date after today.", 400, "VALIDATION_ERROR");
+    const inAYear = new Date(`${today}T00:00:00Z`);
+    inAYear.setUTCFullYear(inAYear.getUTCFullYear() + 1);
+    const next = nextReview ?? inAYear.toISOString().slice(0, 10);
+    await query("UPDATE compliance_sqm_requirements SET review_date = $2, updated_by = $3, updated_at = NOW() WHERE id = $1", [id, next, actor.email]);
+    await log(actor, "sqm.reviewed", row.ref, { wasDue: row.review_date, nextReviewDate: next });
+    return this.get(id);
+  },
+
   async remove(id: string, actor: SqmActor): Promise<void> {
     if (actor.role !== "principal") throw new AppError("Only the Principal can remove requirements.", 403, "FORBIDDEN");
     const row = await getRow(id);

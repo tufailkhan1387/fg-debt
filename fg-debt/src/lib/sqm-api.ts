@@ -180,6 +180,19 @@ export function useUpdateRequirement() {
   );
 }
 
+/** Records a review; the next review date is the one chosen, or twelve months on. */
+export function useMarkRequirementReviewed() {
+  const queryClient = useQueryClient();
+  return useSqmMutation(
+    ({ id, nextReviewDate }: { id: string; nextReviewDate?: string | undefined }) =>
+      apiRequest<{ requirement: SqmRequirementDetail }>(`${BASE}/requirements/${encodeURIComponent(id)}/review`, {
+        method: "POST",
+        body: nextReviewDate ? { nextReviewDate } : {},
+      }),
+    ({ requirement }) => queryClient.setQueryData(detailKey(requirement.id), requirement),
+  );
+}
+
 export function useRemoveRequirement() {
   return useSqmMutation((id: string) =>
     apiRequest<{ removed: true }>(`${BASE}/requirements/${encodeURIComponent(id)}`, { method: "DELETE" }),

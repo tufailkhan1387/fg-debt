@@ -1,10 +1,11 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   AlarmClock,
   ArrowUpRight,
   BookOpen,
   CalendarDays,
+  CheckCircle2,
   CircleAlert,
   ClipboardCheck,
   ClipboardList,
@@ -19,15 +20,18 @@ import {
   Sparkles,
   TriangleAlert,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SolicitorDataLoading } from "@/components/solicitor/SolicitorDataStates";
+import { CloseTaskDialog } from "@/components/compliance/ComplianceCalendarPage";
 import { formatDate } from "@/components/compliance/policy-badges";
 import { ReadinessBar } from "@/components/compliance/sqm-badges";
 import { ApiError } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
 import { useComplianceDashboard, type Dashboard, type SuggestedAction } from "@/lib/dashboard-api";
 import { useInsights } from "@/lib/insights-api";
-import { reminderSearch, SOURCE_LABELS } from "@/lib/reminders-api";
+import { hasAccess, useComplianceMe } from "@/lib/compliance-access-api";
+import { reminderSearch, SOURCE_LABELS, type Task } from "@/lib/reminders-api";
 
 const LEVEL_STYLES = {
   high: "bg-rose-500/15 text-rose-700 dark:text-rose-300",
@@ -223,6 +227,9 @@ export function ComplianceDashboardPage() {
   const { data, isLoading, isError, error } = useComplianceDashboard();
   const insights = useInsights(data?.role === "principal");
   const user = getCurrentUser();
+  const me = useComplianceMe();
+  const canCompleteTasks = hasAccess(me.data, "reminders", "edit");
+  const [completing, setCompleting] = useState<Task | null>(null);
 
   if (isLoading) return <SolicitorDataLoading label="Loading dashboard…" />;
   if (isError || !data) {
@@ -276,10 +283,10 @@ export function ComplianceDashboardPage() {
             <>
               <ul className="divide-y">
                 {data.deadlines.items.slice(0, LIST_LIMIT).map((item) => (
-                  <li key={item.key}>
-                    <Link to={to(item.link)} search={reminderSearch(item) as never} className="flex items-center justify-between gap-3 py-2.5 hover:bg-muted/40">
-                      <span className="min-w-0">
-                        <span className="block truncate text-sm font-medium">{item.title}</span>
+                  <li key={item.key} className="flex items-center gap-2">
+                    <Link to={to(item.link)} search={reminderSearch(item) as never} className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5 hover:bg-muted/40">
+                      <span className="min-w-[8rem] flex-1">
+                        <span className="block text-sm font-medium">{item.title}</span>
                         <span className="text-xs text-muted-foreground">{SOURCE_LABELS[item.source]}</span>
                       </span>
                       <span className={`${PILL} ${item.urgency === "overdue" ? LEVEL_STYLES.high : LEVEL_STYLES.medium}`}>
@@ -287,6 +294,11 @@ export function ComplianceDashboardPage() {
                         {formatDate(item.dueDate)}
                       </span>
                     </Link>
+                    {item.task && canCompleteTasks && (
+                      <Button size="sm" variant="outline" className="h-7 shrink-0 px-2" onClick={() => setCompleting(item.task)} aria-label={`Mark ${item.title} as done`}>
+                        <CheckCircle2 className="size-3.5" /> Done
+                      </Button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -294,6 +306,7 @@ export function ComplianceDashboardPage() {
             </>
           )}
         </Panel>
+        {completing && <CloseTaskDialog mode="complete" task={completing} onClose={() => setCompleting(null)} />}
 
         <Panel title="What to do next" icon={Lightbulb}>
           {data.actions.length === 0 ? (
